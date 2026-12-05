@@ -205,18 +205,16 @@ ssh() {
   # Rename the TMUX window to the concatenated name
   command tmux rename-window "$remote_window_name"
 
-  # Execute the clean up function
-  local cleanup_cmds
-  cleanup_cmds="
-  __tmux_ssh_cleanup '$current_window_id' '$current_pane_id'
+  # Run ssh; the always block runs the cleanup also when ssh is
+  # interrupted. An INT trap here would leave SIGINT ignored in the
+  # shell after a Ctrl-C (see `trap '' INT` in __tmux_ssh_cleanup).
+  {
+    command ssh "$@"
+  } always {
+    __tmux_ssh_cleanup "$current_window_id" "$current_pane_id"
     # Avoid function pollution
     unfunction __tmux_ssh_build_remote_window_name __tmux_ssh_cleanup \
            __tmux_query_cursor_style __tmux_set_cursor_style \
            __tmux_ps_from_tmux_cursor_style
-  "
-  trap "$cleanup_cmds" EXIT
-  trap "return 1" TERM INT
-
-  # Start SSH process in the background
-  command ssh "$@"
+  }
 }
